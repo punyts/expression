@@ -11,6 +11,15 @@ The system accepts a string expression, compiles it, and generates an `execute` 
 3. Repeat step 2 when the context has changed 
 4. Dereference the compiled expression to dispose of it
 
+## Reporting
+The library reports through `@punyts/core`'s reporter; turn the categories on with `setCategories` (or `expression.*`).
+They name lengths, variable paths, error kinds and durations, never an expression's text, a literal or a result.
+
+| Category | Reports |
+|---|---|
+| `expression.parse` | each parse (length, variable count, ms) and each refused parse (length, error kind) |
+| `expression.execute` | each execution (variable paths, ms) and each failed one (error kind); one lookup while off |
+
 ## Usage
 
 ```ts
