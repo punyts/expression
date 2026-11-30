@@ -403,6 +403,9 @@ function handleIterator(treeNode: IteratorNode, context: Object, options: Execut
     });
 }
 
+/** Path steps a lookup refuses: they lead to a prototype or a constructor, not to data */
+const UNSAFE_STEPS = new Set(["__proto__", "constructor", "prototype"]);
+
 function lookupPath(path: string, context: Object) {
     if (typeof path !== "string") {
         return undefined;
@@ -433,7 +436,8 @@ function lookupPath(path: string, context: Object) {
         .filter((segment) => segment.length > 0);
 
     for (const segment of segments) {
-        if (obj == null) {
+        //a step into an object's prototype chain would reach Object.prototype or a constructor, never data
+        if (obj == null || UNSAFE_STEPS.has(segment)) {
             return undefined;
         }
         obj = obj[segment];

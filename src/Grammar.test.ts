@@ -204,3 +204,75 @@ describe("Parenthesised groups and chains inside an iterator filter", () => {
         expect(loose).toHaveLength(3);
     });
 });
+
+describe("Empty literals", () => {
+    it('should build an empty array from [] alone, as a member, as an argument and on the right of isin', () => {
+        // Arrange
+        const size = (value: unknown[]) => value.length;
+
+        // Act
+        const alone = run("[]");
+        const spaced = run("[ ]");
+        const nested = run("[[], 1]");
+        const argument = run("$.size([])", { size });
+        const isin = run("$.x isin []", { x: 'a' });
+
+        // Assert
+        expect(alone).toEqual([]);
+        expect(spaced).toEqual([]);
+        expect(nested).toEqual([[], 1]);
+        expect(argument).toBe(0);
+        expect(isin).toBe(false);
+    });
+});
+
+describe("Array literals beside an operator", () => {
+    it('should read [] + [1] and [1] + [2] as a concatenation of two arrays, not one array', () => {
+        // Act
+        const empty = run("[] + [1]");
+        const both = run("[1] + [2]");
+        const compared = run("[1, 2] == [3]");
+
+        // Assert
+        expect(empty).toEqual([1]);
+        expect(both).toEqual([1, 2]);
+        expect(compared).toBe(false);
+    });
+});
+
+describe("Literals without evaluation", () => {
+    it('should read numbers, words and strings with their escapes', () => {
+        // Act
+        const values = [
+            run("0x1f"), run("-0b101"), run("0o17"), run("1.5e3"), run("-Infinity"),
+            run("true"), run("null"), run("undefined")
+        ];
+        const escaped = run(String.raw`'a\'b\nA\x42\u{1F600}'`);
+        const quote = run(`'say "hi"'`);
+        const template = run("`${1 + 1}`");
+
+        // Assert
+        expect(values).toEqual([31, -5, 15, 1500, -Infinity, true, null, undefined]);
+        expect(escaped).toBe("a'b\nAB\u{1F600}");
+        expect(quote).toBe('say "hi"');
+        expect(template).toBe("${1 + 1}");
+    });
+});
+
+describe("Paths into a prototype", () => {
+    it('should not read __proto__, constructor or prototype steps', () => {
+        // Arrange
+        const context = { o: { a: 1 }, f: function named() {} };
+
+        // Act
+        const proto = Expression("$.o['__proto__']").execute(context, { quiet: true });
+        const dotted = Expression("$.o.__proto__").execute(context, { quiet: true });
+        const constructor = Expression("$.o.constructor").execute(context, { quiet: true });
+        const prototype = Expression("$.f.prototype").execute(context, { quiet: true });
+        const own = Expression("$.o.a").execute(context, { quiet: true });
+
+        // Assert
+        expect([proto, dotted, constructor, prototype]).toEqual([undefined, undefined, undefined, undefined]);
+        expect(own).toBe(1);
+    });
+});

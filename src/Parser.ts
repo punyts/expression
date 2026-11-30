@@ -523,18 +523,9 @@ function parseValueExpression(variables: string[], strings: string[], expression
     }
     //see if this is a literal
     if (LITERAL_PATT.test(expressionStr)) {
-        expressionStr = expressionStr.replace(
-            STRING_PLACEHOLDER_PATT,
-            (_, stringIndex) => {
-                const index = parseInt(stringIndex);
-                return strings[index];
-            }
-        );
         return {
             "type": "literal"
-            , "value": expressionStr === "undefined"
-                ? undefined
-                : safeEval(expressionStr) //eval so string delimiters are removed
+            , "value": literalValue(strings, expressionStr)
         } as LiteralNode;
     }
     //not a literal, should be a data value
@@ -548,7 +539,7 @@ function parseValueExpression(variables: string[], strings: string[], expression
             );
         }
         //or an array literal
-        else if (!!(match = expressionStr.match(ARRAY_PATT))) {
+        else if (isArrayLiteral(expressionStr) && !!(match = expressionStr.match(ARRAY_PATT))) {
             return parseArray(
                 variables
                 , strings
@@ -705,7 +696,8 @@ function extractArguments(expression: string) {
 }
 
 function parseArray(variables: string[], strings: string[], value: string) {
-    const arrayMemebers = splitTopLevel(value, ",");
+    //an empty array literal ("[]" or "[ ]") has no members
+    const arrayMemebers = value.trim() === "" ? [] : splitTopLevel(value, ",");
     const treeNode: ArrayNode = {
         type: "array",
         members: []
@@ -848,6 +840,12 @@ function parseTernary(variables: string[], strings: string[], expressionStr: str
         alternate: parsePart(expressionStr.substring(ternary.colon + 1))
     };
     return treeNode;
+}
+
+/** True when the expression is one array literal: its opening bracket closes at its end, so "[1] + [2]" is not one */
+function isArrayLiteral(expressionStr: string) {
+    return expressionStr.startsWith("[")
+        && findGroupEnd(expressionStr, 0) === expressionStr.length - 1;
 }
 
 function isObjectLiteral(expressionStr: string) {
@@ -1133,8 +1131,59 @@ function addVariable(variables: string[], value: any) {
     }
 }
 
-function safeEval(expressionStr: string) {
-    return Function("window", "document", "fetch", "XMLHttpRequest", "Function", `return ${expressionStr}`)();
+/** The escapes of a string literal that stand for one character */
+const SIMPLE_ESCAPES: Record<string, string> = { "n": "\n", "t": "\t", "r": "\r", "b": "\b", "f": "\f", "v": "\v", "0": "\0" };
+/** A backslash escape in a string literal: a code point, a UTF-16 unit, a byte, a line continuation or one character */
+const ESCAPE_PATT = /\\(?:u\{([0-9a-fA-F]{1,6})\}|u([0-9a-fA-F]{4})|x([0-9a-fA-F]{2})|(\r\n|[\n\r\u2028\u2029])|([\s\S]))/g;
+/** The words of a literal that are values */
+const LITERAL_WORDS: Record<string, unknown> = { "true": true, "false": false, "null": null, "undefined": undefined, "Infinity": Infinity };
+
+/** The text of a string literal with its escapes read as JavaScript reads them; a template's "${…}" stays plain text */
+function unescapeString(text: string) {
+    return text.replace(
+        ESCAPE_PATT,
+        (_, codePoint?: string, unit?: string, byte?: string, lineEnd?: string, char?: string) => {
+            if (codePoint !== undefined) {
+                const value = parseInt(codePoint, 16);
+                if (value > 0x10ffff) {
+                    throw new Error(`${ERROR_INVALID_EXPRESSION} (a code point escape over 10FFFF)`);
+                }
+                return String.fromCodePoint(value);
+            }
+            if (unit !== undefined || byte !== undefined) {
+                return String.fromCharCode(parseInt((unit ?? byte) as string, 16));
+            }
+            if (lineEnd !== undefined) {
+                return "";
+            }
+            return SIMPLE_ESCAPES[char as string] ?? (char as string);
+        }
+    );
+}
+
+/**
+ * The value of a literal that LITERAL_PATT matched, read without evaluating code: a string (its placeholder, or
+ * quoted), a number (decimal, 0b, 0o, 0x, an exponent or Infinity, with a leading "-"), true, false, null or undefined
+ */
+function literalValue(strings: string[], literal: string): unknown {
+    const placeholder = /^"<([0-9]+)>"$/.exec(literal);
+    if (placeholder) {
+        return unescapeString(strings[parseInt(placeholder[1])]);
+    }
+    const quoted = /^(['"`])([\s\S]*)\1$/.exec(literal);
+    if (quoted) {
+        return unescapeString(quoted[2]);
+    }
+    if (Object.hasOwn(LITERAL_WORDS, literal)) {
+        return LITERAL_WORDS[literal];
+    }
+    const negative = literal.startsWith("-");
+    const digits = negative ? literal.slice(1) : literal;
+    const value = Number(digits);
+    if (Number.isNaN(value)) {
+        throw new Error(`${ERROR_INVALID_EXPRESSION} ("${literal}")`);
+    }
+    return negative ? -value : value;
 }
 
 function replaceStringPlaceholders(strings: string[], expressionStr: string) {

@@ -83,7 +83,7 @@ const varExpr1 = "$.path.to.my.var";
 
 ### Array
 
-An array expression builds a new array; each member is any expression.
+An array expression builds a new array; each member is any expression. `[]` is the empty array.
 
 ```
 const arr1 = "[1, $.my.var, 'x']";
