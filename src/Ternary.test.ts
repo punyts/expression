@@ -90,7 +90,7 @@ describe("Ternary (condition ? a : b) expressions", () => {
     it('should not treat an unspaced ? or ?? as a ternary', () => {
         // Act / Assert: a regex using ? still parses as a match, not a ternary
         expect([...run("$.s /colou?r/g", { s: 'color colour' })].map((m: RegExpMatchArray) => m[0])).toEqual(['color', 'colour']);
-        expect(() => Expression("$.a ?? $.b")).toThrow();
+        expect(run("$.a ?? $.b", { a: null, b: 1 })).toBe(1);
     });
 
     it('should throw for a ? with no matching :', () => {

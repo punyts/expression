@@ -1,5 +1,5 @@
 
-export type ParsedNodeType = "array" | "bind" | "conditional" | "execution" | "iterator" | "literal" | "logical" | "match" | "not" | "object" | "operator" | "regex" | "type" | "variable" | "chain" | "ternary" | "member";
+export type ParsedNodeType = "array" | "bind" | "conditional" | "execution" | "iterator" | "literal" | "logical" | "match" | "not" | "object" | "operator" | "regex" | "type" | "variable" | "chain" | "ternary" | "member" | "nullish";
 
 export interface ParsedNode {
     type: ParsedNodeType;
@@ -91,13 +91,19 @@ export interface LogicalNode extends ParsedNode {
     value: any;
 }
 
+/** `left ?? right`: left unless it is null or undefined, then right, which is evaluated only then */
+export interface NullishNode extends ParsedNode {
+    left: ExpressionNode;
+    right: ExpressionNode;
+}
+
 /** A step into the value of a call: `at($.a, 'b').cost` reads `cost` of what `at` returns */
 export interface MemberNode extends ParsedNode {
     object: ExpressionNode;
     path: string;
 }
 
-export type ExpressionNode = MemberNode | TernaryNode | ObjectNode | ChainNode | TypeNode | ConditionalNode | IteratorNode | FuncNode | ArrayNode | VariableNode | LiteralNode | RegExpMatchNode | RegExpNode | NotNode | OperatorNode;
+export type ExpressionNode = NullishNode | MemberNode | TernaryNode | ObjectNode | ChainNode | TypeNode | ConditionalNode | IteratorNode | FuncNode | ArrayNode | VariableNode | LiteralNode | RegExpMatchNode | RegExpNode | NotNode | OperatorNode;
 
 export interface ExpressionTree {
     node: ExpressionNode;

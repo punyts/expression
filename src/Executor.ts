@@ -17,7 +17,8 @@ import {
     TernaryNode, 
     TypeNode, 
     VariableNode,
-    MemberNode 
+    MemberNode,
+    NullishNode
 } from "./Types.js";
 import { getType } from "@punyts/core";
 
@@ -53,6 +54,12 @@ function handleType(
         case "ternary":
             return handleTernary(
                 treeNode as TernaryNode,
+                context,
+                options
+            );
+        case "nullish":
+            return handleNullish(
+                treeNode as NullishNode,
                 context,
                 options
             );
@@ -177,6 +184,11 @@ function handleTernary(treeNode: TernaryNode, context: Object, options: ExecuteO
     return handleType(treeNode.test, context, options)
         ? handleType(treeNode.consequent, context, options)
         : handleType(treeNode.alternate, context, options);
+}
+
+function handleNullish(treeNode: NullishNode, context: Object, options: ExecuteOptions) {
+    //the right side is evaluated only when the left is null or undefined
+    return handleType(treeNode.left, context, options) ?? handleType(treeNode.right, context, options);
 }
 
 function handleConditional(treeNode: ConditionalNode, context: Object, options: ExecuteOptions) {

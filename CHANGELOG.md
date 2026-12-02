@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **The `??` nullish operator.** `a ?? b` is `a` unless it is `null` or `undefined`, then `b`, which is evaluated only then (a `nullish` node, `NullishNode`). It binds looser than comparisons and tighter than the ternary, chains (`a ?? b ?? c`) and works in arguments, array members, object values and groups. Mixed with `&&` or `||` without parentheses it is a parse error (`[Invalid Nullish]`), as in JavaScript. `$.a ?? $.b` used to throw. Tests: `src/Nullish.test.ts`, and `src/Ternary.test.ts` ("should not treat an unspaced ? or ?? as a ternary").
 - **A step into a call's result.** `at($.prices, 'mug').cost`, `f(x).items[1]` and `f(x)['a key']` read a field of
   what the call returns (a `member` node); `__proto__`, `constructor` and `prototype` steps read nothing. Tests:
   `src/Executor.test.ts` ("should read a field, an index and a quoted key of what a call returns").

@@ -17,7 +17,8 @@ import {
     OperatorNode,
     LogicalNode,
     TernaryNode,
-    MemberNode
+    MemberNode,
+    NullishNode
 } from "./Types.js";
 
 /**
@@ -182,6 +183,7 @@ const PLACEHOLDER_AT_PATT = /"<[0-9]+>"|<g[0-9]+>/y;
 
 const ERROR_INVALID_EXPRESSION = "[Invalid Expression] The expression does not fit any expression patterns.";
 const ERROR_INVALID_OPERATOR = "[Invalid Operator] Unable to locate the operator";
+const ERROR_NULLISH_MIXED = "[Invalid Nullish] \"??\" cannot be mixed with \"||\" or \"&&\" without parentheses: write (a ?? b) || c or a ?? (b || c)";
 const ERROR_INVALID_OBJECT = "[Invalid Object] Object literal entries must be written as key: value";
 
 export default function Parser(expressionStr: string) {
@@ -303,6 +305,16 @@ function parseNode(variables: string[], strings: string[], expressionStr: string
             expressionStr
         );
     }
+    //"??" binds looser than comparisons, and like JavaScript it is not mixed with "||" or "&&" unparenthesised
+    const nullish = findNullish(expressionStr);
+    if (nullish !== null) {
+        return parseNullish(
+            variables,
+            strings,
+            expressionStr,
+            nullish
+        );
+    }
     //first step is to split any "||" or "&&"
     if (expressionStr.match(HAS_AND_OR_PATT)) {
         return splitLogical(
@@ -369,6 +381,15 @@ function parseExpression(variables: string[], strings: string[], expressionStr: 
             variables
             , strings
             , expressionStr
+        );
+    }
+    //a "??" nested in an argument, array member or object value
+    else if ((match = findNullish(expressionStr)) !== null) {
+        return parseNullish(
+            variables
+            , strings
+            , expressionStr
+            , match
         );
     }
     //the removed concat operator; without this "a +++ b" would parse as "a + (+(+b))"
@@ -877,6 +898,78 @@ function parseTernary(variables: string[], strings: string[], expressionStr: str
         test: parsePart(expressionStr.substring(0, ternary.question)),
         consequent: parsePart(expressionStr.substring(ternary.question + 1, ternary.colon)),
         alternate: parsePart(expressionStr.substring(ternary.colon + 1))
+    };
+    return treeNode;
+}
+
+/**
+ * Finds the first "??" outside any group or regular expression literal, written with whitespace on both sides.
+ * Strings are already placeholders. Throws when a "||" or "&&" stands at the same level, as JavaScript does
+ * @param expressionStr
+ */
+function findNullish(expressionStr: string): number | null {
+    let depth = 0;
+    let nullish: number | null = null;
+    let logical = false;
+    let i = 0;
+    while (i < expressionStr.length) {
+        const char = expressionStr[i];
+        //a regular expression literal is an operand; division is written with spaces around the "/"
+        if (char === "/" && !(/\s/.test(expressionStr[i - 1] ?? "") && /\s/.test(expressionStr[i + 1] ?? ""))) {
+            REGEXP_LITERAL_PATT.lastIndex = i;
+            const literal = REGEXP_LITERAL_PATT.exec(expressionStr);
+            if (literal) {
+                i += literal[0].length;
+                continue;
+            }
+        }
+        if (GROUP_PAIRS[char]) {
+            depth++;
+        }
+        else if (char === "}" || char === "]" || char === ")") {
+            depth--;
+        }
+        else if (depth === 0) {
+            const pair = expressionStr.substring(i, i + 2);
+            if (pair === "??"
+                && /\s/.test(expressionStr[i - 1] ?? "")
+                && /\s/.test(expressionStr[i + 2] ?? "")) {
+                nullish ??= i;
+                i += 2;
+                continue;
+            }
+            if (pair === "||" || pair === "&&") {
+                logical = true;
+                i += 2;
+                continue;
+            }
+        }
+        i++;
+    }
+    if (nullish !== null && logical) {
+        throw new Error(ERROR_NULLISH_MIXED);
+    }
+    return nullish;
+}
+
+/**
+ * Parses "left ?? right" at the first "??", so "a ?? b ?? c" is "a ?? (b ?? c)": the same value, since each side
+ * is taken only when everything before it is null or undefined
+ * @param variables
+ * @param strings
+ * @param expressionStr
+ * @param index
+ */
+function parseNullish(variables: string[], strings: string[], expressionStr: string, index: number) {
+    const parsePart = (partStr: string) => parse(
+        variables
+        , strings
+        , partStr.trim()
+    ).node;
+    const treeNode: NullishNode = {
+        type: "nullish",
+        left: parsePart(expressionStr.substring(0, index)),
+        right: parsePart(expressionStr.substring(index + 2))
     };
     return treeNode;
 }

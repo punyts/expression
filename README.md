@@ -59,6 +59,7 @@ const strict = expr.execute(context, { quiet: false });
 * RegEx Match
 * Iterator
 * Chain
+* Nullish (`??`)
 * Ternary
 * Group (parentheses)
 
@@ -202,6 +203,15 @@ A chain expression ties other expressions together with logical ANDs(&&) and ORs
 const chain1 = "$.my.val1 === 1 && 'green' || 'blue'";
 ```
 
+### Nullish
+
+`a ?? b` is `a` unless `a` is `null` or `undefined`, then `b`; `b` is evaluated only then. `0`, `''` and `false` are kept. The `??` is written with whitespace on both sides. `a ?? b ?? c` takes the first side that is not `null` or `undefined`. As in JavaScript, `??` cannot be mixed with `&&` or `||` without parentheses: `$.a ?? $.b || $.c` is a parse error (`[Invalid Nullish]`); write `($.a ?? $.b) || $.c` or `$.a ?? ($.b || $.c)`.
+
+```
+const nullish1 = "$.label ?? 'Untitled'";
+const nullish2 = "$.draft.qty ?? $.saved.qty ?? 1";
+```
+
 ### Ternary
 
 A ternary expression picks one of two expressions from a test: `test ? consequent : alternate`. The `?` and `:` are surrounded by spaces. Only the branch that is taken is evaluated.
@@ -237,7 +247,7 @@ From the tightest binding to the loosest:
 7. Relational comparisons and type checks (`>`, `>=`, `<`, `<=`, `is`, `!is`, `isin`, `!isin`)
 8. Equality (`==`, `===`, `!=`, `!==`)
 9. `&&`
-10. `||`
+10. `||`, and `??` (which is not mixed with `&&` or `||` without parentheses)
 11. Ternary `? :` (right-associative; the test and both branches may hold `&&` and `||` chains)
 
 Operators of equal precedence associate left to right, as in JavaScript, except `**` and the ternary: `$.a / $.b * 100` is `($.a / $.b) * 100`, `$.a - $.b + 1` is `($.a - $.b) + 1`, `$.a < $.b == true` is `($.a < $.b) == true`, and `&&`/`||` chains are evaluated from the left. Arithmetic binds tighter than a comparison, so `$.a + 1 > $.b` compares the sum. A comparison operator is written with whitespace on both sides.
