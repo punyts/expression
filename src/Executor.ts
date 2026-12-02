@@ -471,9 +471,11 @@ function handleMatch(treeNode: RegExpMatchNode, context: Object, options: Execut
         , options
     ) as string;
 
-    const matches = value.matchAll(treeNode.regexp.pattern);
-
-    return matches;
+    //with "g", every match in turn as matchAll gives them; without it, the first match or null as match gives it
+    const pattern = treeNode.regexp.pattern;
+    return pattern.global
+        ? value.matchAll(pattern)
+        : value.match(pattern);
 }
 
 function createCollection(count: number) {

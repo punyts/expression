@@ -171,6 +171,11 @@ const condExpr4 = "$.my.var is [regexp]";
 
 A regexp match expression takes a value and a regular expression pattern and returns the match.
 
+- Without the `g` flag it returns the first match as `String.prototype.match` does: a match array (with `index` and
+  any groups), or `null` when nothing matches, so it also works as a condition.
+- With the `g` flag it returns an iterator of every match as `String.prototype.matchAll` does; each match is a match
+  array. The iterator is truthy even when nothing matches.
+
 ```
 const matchExpr1 = "$.my.var/^America$/i";
 const matchExpr2 = "$.my.func()/this/g";

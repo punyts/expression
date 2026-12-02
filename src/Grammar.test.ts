@@ -276,3 +276,74 @@ describe("Paths into a prototype", () => {
         expect(own).toBe(1);
     });
 });
+
+describe("Grammar: || and && inside call arguments", () => {
+    it('should keep a || or && chain inside a call argument whole', () => {
+        // Arrange
+        const f = (x: unknown) => [x];
+        const context = { f, a: 0, b: 4, c: 'x' };
+
+        // Act
+        const or = run("$.f($.a || $.b)", context);
+        const and = run("$.f($.b && $.c)", context);
+        const twoArgs = run("$.g($.a || $.b, $.b && $.c)", { ...context, g: (x: unknown, y: unknown) => [x, y] });
+        const outside = run("$.f($.a || $.b) && $.c", context);
+
+        // Assert
+        expect(or).toEqual([4]);
+        expect(and).toEqual(['x']);
+        expect(twoArgs).toEqual([4, 'x']);
+        expect(outside).toBe('x');
+    });
+
+    it('should not split at a || or && inside an array, an object, a string or a regular expression literal', () => {
+        // Arrange
+        const context = { f: (...args: unknown[]) => args, a: 0, b: 4, s: 'a||b' };
+
+        // Act
+        const array = run("$.f([$.a || $.b, 1])", context);
+        const object = run("$.f({ v: $.a || $.b })", context);
+        const string = run("$.f('x || y') || $.a", context);
+        const regex = run("$.s /a\\|\\|b/ || $.a", context);
+
+        // Assert
+        expect(array).toEqual([[4, 1]]);
+        expect(object).toEqual([{ v: 4 }]);
+        expect(string).toEqual(['x || y']);
+        expect(regex?.[0]).toBe('a||b');
+    });
+
+    it('should refuse ?? mixed with || inside a call argument as [Invalid Nullish]', () => {
+        // Act / Assert
+        expect(() => Expression("$.f($.a ?? $.b || $.c)")).toThrow("[Invalid Nullish]");
+    });
+});
+
+describe("Grammar: regular expression matches", () => {
+    it('should give the first match or null for a regular expression without g', () => {
+        // Act
+        const found = run("$.s /colou?r/", { s: 'a colour and a color' });
+        const missing = run("$.s /colou?r/", { s: 'grey' });
+        const grouped = run("$.s /(\\d+)-(\\d+)/", { s: 'pages 3-7' });
+
+        // Assert
+        expect(found?.[0]).toBe('colour');
+        expect(found?.index).toBe(2);
+        expect(missing).toBeNull();
+        expect([grouped?.[1], grouped?.[2]]).toEqual(['3', '7']);
+    });
+
+    it('should give an iterator of every match for a regular expression with g', () => {
+        // Act
+        const matches = run("$.s /colou?r/g", { s: 'a colour and a color' });
+
+        // Assert
+        expect([...matches].map((m: RegExpMatchArray) => m[0])).toEqual(['colour', 'color']);
+    });
+
+    it('should use a match without g as a condition', () => {
+        // Act / Assert
+        expect(run("$.s /^x/ ? 'yes' : 'no'", { s: 'xy' })).toBe('yes');
+        expect(run("$.s /^x/ ? 'yes' : 'no'", { s: 'yx' })).toBe('no');
+    });
+});

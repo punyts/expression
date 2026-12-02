@@ -122,16 +122,6 @@ const ERROR_CONCAT_REMOVED = '"+++" was removed: use "+", which concatenates whe
 */
 const CALL_START_PATT = /^([A-Za-z0-9$.'"`\[\]_\<\>]+) ?\(/;
 /**
-* A regular expression pattern to match logical 'OR' or "AND" expressions
-* @property
-*/
-const HAS_AND_OR_PATT = /\&{2}|\|{2}/;
-/**
-* A regular expression pattern to split logical 'OR' or "AND" expressions
-* @property
-*/
-const SPLIT_AND_OR_PATT = /(.+?) ?(\&{2} ?|\|{2} ?|$)/g;
-/**
 * A regular expression pattern to test for a variable path
 * @property
 */
@@ -315,12 +305,14 @@ function parseNode(variables: string[], strings: string[], expressionStr: string
             nullish
         );
     }
-    //first step is to split any "||" or "&&"
-    if (expressionStr.match(HAS_AND_OR_PATT)) {
+    //first step is to split any "||" or "&&" outside a group
+    const logicals = findLogicals(expressionStr);
+    if (logicals.length > 0) {
         return splitLogical(
             variables,
             strings,
-            expressionStr
+            expressionStr,
+            logicals
         );
     }
     //otherwise just parse the expression
@@ -331,35 +323,80 @@ function parseNode(variables: string[], strings: string[], expressionStr: string
     );
 }
 
-function splitLogical(variables: string[], strings: string[], expressionStr: string) {
+/**
+ * Finds each "||" and "&&" outside any group, call argument list, array, object or regular expression literal.
+ * Strings are already placeholders
+ * @param expressionStr
+ */
+function findLogicals(expressionStr: string): number[] {
+    const found: number[] = [];
+    let depth = 0;
+    let i = 0;
+    while (i < expressionStr.length) {
+        const char = expressionStr[i];
+        //a regular expression literal is an operand; division is written with spaces around the "/"
+        if (char === "/" && !(/\s/.test(expressionStr[i - 1] ?? "") && /\s/.test(expressionStr[i + 1] ?? ""))) {
+            REGEXP_LITERAL_PATT.lastIndex = i;
+            const literal = REGEXP_LITERAL_PATT.exec(expressionStr);
+            if (literal) {
+                i += literal[0].length;
+                continue;
+            }
+        }
+        if (GROUP_PAIRS[char]) {
+            depth++;
+        }
+        else if (char === "}" || char === "]" || char === ")") {
+            depth--;
+        }
+        else if (depth === 0) {
+            const pair = expressionStr.substring(i, i + 2);
+            if (pair === "||" || pair === "&&") {
+                found.push(i);
+                i += 2;
+                continue;
+            }
+        }
+        i++;
+    }
+    return found;
+}
+
+/**
+ * Splits a chain at the "||" and "&&" that findLogicals found and parses each section on its own
+ * @param variables
+ * @param strings
+ * @param expressionStr
+ * @param logicals
+ */
+function splitLogical(variables: string[], strings: string[], expressionStr: string, logicals: number[]) {
     const tree: ChainNode = {
         type: "chain",
         sections: []
     };
-    //the matches are taken first: a parenthesised group is parsed in the loop and splits its own chain
-    for (const match of expressionStr.matchAll(SPLIT_AND_OR_PATT)) {
-        const node = parseExpression(
-            variables,
-            strings,
-             match[1].trim()
-        );
+    let start = 0;
+    for (const index of logicals) {
         tree.sections.push(
-            node
+            parseExpression(
+                variables,
+                strings,
+                expressionStr.substring(start, index).trim()
+            )
         );
-
         const logical: LogicalNode = {
             type: "logical",
-            value: match[2].trim()
-        }
-
+            value: expressionStr.substring(index, index + 2)
+        };
         tree.sections.push(logical);
+        start = index + 2;
     }
-
-    //if the last member is a logical, then remove it
-    if (tree.sections[tree.sections.length - 1].type === "logical") {
-        tree.sections.pop();
-    }
-
+    tree.sections.push(
+        parseExpression(
+            variables,
+            strings,
+            expressionStr.substring(start).trim()
+        )
+    );
     return tree;
 }
 
@@ -401,6 +438,15 @@ function parseExpression(variables: string[], strings: string[], expressionStr: 
         return parseIterator(
             variables
             , strings
+            , match
+        );
+    }
+    //a "||" or "&&" chain nested in an argument, array member or object value
+    else if ((match = findLogicals(expressionStr)).length > 0) {
+        return splitLogical(
+            variables
+            , strings
+            , expressionStr
             , match
         );
     }
