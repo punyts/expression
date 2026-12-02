@@ -1,6 +1,9 @@
 # Changelog
 
 ## Unreleased
+- **A step into a call's result.** `at($.prices, 'mug').cost`, `f(x).items[1]` and `f(x)['a key']` read a field of
+  what the call returns (a `member` node); `__proto__`, `constructor` and `prototype` steps read nothing. Tests:
+  `src/Executor.test.ts` ("should read a field, an index and a quoted key of what a call returns").
 - **Array literals concatenate.** Fix: `[] + [1]` and `[1] + [2]` threw "does not fit any expression patterns"; an expression is read as an array literal only when its first `[` closes at its end (`isArrayLiteral`). Test: `Grammar.test.ts`, "should read [] + [1] and [1] + [2] as a concatenation of two arrays, not one array".
 - **Literals are read without evaluation.** Strings, numbers, `true`, `false`, `null` and `undefined` are read by a literal parser (`literalValue`, `unescapeString`) instead of `Function`; a string keeps the escapes of JavaScript (`\n`, `\t`, `\uXXXX`, `\u{…}`, `\xXX`, quotes, line continuations) and a template is kept as text. Test: `Grammar.test.ts`, "Literals without evaluation".
 - **Prototype steps are refused.** Fix: a path step `__proto__`, `constructor` or `prototype` reads `undefined`, so an expression cannot reach an object's prototype or its constructor. Test: `Grammar.test.ts`, "should not read __proto__, constructor or prototype steps".

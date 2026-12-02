@@ -16,7 +16,8 @@ import {
     NotNode, 
     OperatorNode,
     LogicalNode,
-    TernaryNode
+    TernaryNode,
+    MemberNode
 } from "./Types.js";
 
 /**
@@ -505,7 +506,7 @@ function parseIterator(variables: string[], strings: string[], match: RegExpMatc
     return treeNode;
 }
 
-function parseValueExpression(variables: string[], strings: string[], expressionStr: string) {
+function parseValueExpression(variables: string[], strings: string[], expressionStr: string): ExpressionNode {
 
 
 
@@ -530,6 +531,15 @@ function parseValueExpression(variables: string[], strings: string[], expression
     }
     //not a literal, should be a data value
     else {
+        //see if this is a step into a call's result: "at($.prices, $.code).amount"
+        const member = matchMemberOfCall(strings, expressionStr);
+        if (member) {
+            return {
+                type: "member",
+                object: parseValueExpression(variables, strings, member.call),
+                path: member.path
+            } as MemberNode;
+        }
         //see if this is a function
         if (!!(match = matchCall(expressionStr))) {
             return parsefunc(
@@ -622,6 +632,35 @@ function matchCall(expressionStr: string): RegExpMatchArray | null {
     }
     const args = expressionStr.substring(open + 1, expressionStr.length - 1);
     return [expressionStr, start[1], args.trim() === "" ? undefined : args] as unknown as RegExpMatchArray;
+}
+
+/**
+ * A pattern for the steps after a call's argument list: ".name", "[0]" or a quoted key ("[\"<n>\"]")
+ * @property
+ */
+const MEMBER_STEPS_PATT = /^(?:\.[A-Za-z_$][A-Za-z0-9_$]*|\[[0-9]+\]|\["<[0-9]+>"\])+$/;
+
+/**
+ * Matches a call followed by member steps ("at($.a, 'b').cost[0]"): the call's text and the steps as a path, with
+ * quoted keys put back. Returns undefined for anything else
+ * @param strings
+ * @param expressionStr
+ */
+function matchMemberOfCall(strings: string[], expressionStr: string): { call: string, path: string } | undefined {
+    const start = expressionStr.match(CALL_START_PATT);
+    if (!start) {
+        return undefined;
+    }
+    const end = findGroupEnd(expressionStr, start[0].length - 1);
+    if (end === -1 || end === expressionStr.length - 1) {
+        return undefined;
+    }
+    const steps = expressionStr.substring(end + 1);
+    if (!MEMBER_STEPS_PATT.test(steps)) {
+        return undefined;
+    }
+    const path = steps.replace(/\["<([0-9]+)>"\]/g, (_, index) => `.${strings[parseInt(index)]}`);
+    return { call: expressionStr.substring(0, end + 1), path };
 }
 
 function parsefunc(variables: string[], strings: string[], match: RegExpMatchArray) {

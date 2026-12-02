@@ -1,5 +1,5 @@
 
-export type ParsedNodeType = "array" | "bind" | "conditional" | "execution" | "iterator" | "literal" | "logical" | "match" | "not" | "object" | "operator" | "regex" | "type" | "variable" | "chain" | "ternary";
+export type ParsedNodeType = "array" | "bind" | "conditional" | "execution" | "iterator" | "literal" | "logical" | "match" | "not" | "object" | "operator" | "regex" | "type" | "variable" | "chain" | "ternary" | "member";
 
 export interface ParsedNode {
     type: ParsedNodeType;
@@ -91,7 +91,13 @@ export interface LogicalNode extends ParsedNode {
     value: any;
 }
 
-export type ExpressionNode = TernaryNode | ObjectNode | ChainNode | TypeNode | ConditionalNode | IteratorNode | FuncNode | ArrayNode | VariableNode | LiteralNode | RegExpMatchNode | RegExpNode | NotNode | OperatorNode;
+/** A step into the value of a call: `at($.a, 'b').cost` reads `cost` of what `at` returns */
+export interface MemberNode extends ParsedNode {
+    object: ExpressionNode;
+    path: string;
+}
+
+export type ExpressionNode = MemberNode | TernaryNode | ObjectNode | ChainNode | TypeNode | ConditionalNode | IteratorNode | FuncNode | ArrayNode | VariableNode | LiteralNode | RegExpMatchNode | RegExpNode | NotNode | OperatorNode;
 
 export interface ExpressionTree {
     node: ExpressionNode;

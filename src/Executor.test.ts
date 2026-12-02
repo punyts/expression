@@ -1156,3 +1156,35 @@ describe("Execute with callable", () => {
         expect(callable).toHaveBeenCalledTimes(1);
     });
 });
+
+describe("Execute a step into a call's result", () => {
+    it("should read a field, an index and a quoted key of what a call returns", () => {
+        // Arrange
+        const context = Object.freeze({
+            at: (map: Record<string, unknown>, key: string) => map[key],
+            prices: { mug: { cost: 4, sizes: [8, 12], "unit price": 2 } }
+        });
+
+        // Act
+        const results = [
+            Expression("at($.prices, 'mug').cost * 2").execute(context),
+            Expression("at($.prices, 'mug').sizes[1]").execute(context),
+            Expression("at($.prices, 'mug')['unit price']").execute(context),
+            Expression("at($.prices, 'cup').cost").execute(context)
+        ];
+
+        // Assert
+        expect(results).toEqual([8, 12, 2, undefined]);
+    });
+
+    it("should refuse a prototype step after a call", () => {
+        // Arrange
+        const context = Object.freeze({ id: (value: unknown) => value, item: {} });
+
+        // Act
+        const result = Expression("id($.item).constructor").execute(context);
+
+        // Assert
+        expect(result).toBeUndefined();
+    });
+});

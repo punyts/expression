@@ -16,7 +16,8 @@ import {
     RegExpNode, 
     TernaryNode, 
     TypeNode, 
-    VariableNode 
+    VariableNode,
+    MemberNode 
 } from "./Types.js";
 import { getType } from "@punyts/core";
 
@@ -75,6 +76,11 @@ function handleType(
             );
         case "literal":
             return (treeNode as LiteralNode).value;
+        case "member":
+            return lookupPath(
+                (treeNode as MemberNode).path,
+                handleType((treeNode as MemberNode).object, context, options)
+            );
         case "variable":
             return handleVariable(
                 treeNode as VariableNode,
