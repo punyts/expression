@@ -1,5 +1,5 @@
 
-export type ParsedNodeType = "array" | "bind" | "conditional" | "execution" | "iterator" | "literal" | "logical" | "match" | "not" | "object" | "operator" | "regex" | "type" | "variable" | "chain" | "ternary" | "member" | "nullish";
+export type ParsedNodeType = "array" | "bind" | "conditional" | "execution" | "iterator" | "literal" | "logical" | "match" | "negate" | "not" | "object" | "operator" | "regex" | "type" | "variable" | "chain" | "ternary" | "member" | "nullish";
 
 export interface ParsedNode {
     type: ParsedNodeType;
@@ -12,6 +12,11 @@ export interface OperatorNode extends ParsedNode {
 
 export interface NotNode extends ParsedNode {
     not: string;
+    expression: ExpressionNode;
+}
+
+/** "-" before an operand: the operand's value negated, as JavaScript's unary minus does */
+export interface NegateNode extends ParsedNode {
     expression: ExpressionNode;
 }
 
@@ -103,7 +108,7 @@ export interface MemberNode extends ParsedNode {
     path: string;
 }
 
-export type ExpressionNode = NullishNode | MemberNode | TernaryNode | ObjectNode | ChainNode | TypeNode | ConditionalNode | IteratorNode | FuncNode | ArrayNode | VariableNode | LiteralNode | RegExpMatchNode | RegExpNode | NotNode | OperatorNode;
+export type ExpressionNode = NullishNode | MemberNode | TernaryNode | ObjectNode | ChainNode | TypeNode | ConditionalNode | IteratorNode | FuncNode | ArrayNode | VariableNode | LiteralNode | RegExpMatchNode | RegExpNode | NotNode | NegateNode | OperatorNode;
 
 export interface ExpressionTree {
     node: ExpressionNode;

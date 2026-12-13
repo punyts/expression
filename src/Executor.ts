@@ -10,6 +10,7 @@ import {
     LiteralNode, 
     LogicalNode, 
     NotNode, 
+    NegateNode, 
     ObjectNode, 
     OperatorNode, 
     RegExpMatchNode, 
@@ -134,6 +135,8 @@ function handleType(
                 context,
                 options
             );
+        case "negate":
+            return -handleType((treeNode as NegateNode).expression, context, options);
         case "operator":
             return handleOperator(
                 treeNode as OperatorNode,

@@ -14,6 +14,7 @@ import {
     RegExpMatchNode, 
     RegExpNode, 
     NotNode, 
+    NegateNode, 
     OperatorNode,
     LogicalNode,
     TernaryNode,
@@ -90,6 +91,8 @@ const MATCH_PATT = /^([\-A-Za-z0-9$.,()\[\]_\ '"`]+)(?:(?<!\/)\/(.+)(?<!\/)\/([g
 * @property
 */
 const NOT_PATT = /^([!]{1,2})(.+)$/;
+/** A leading "-" before an operand that is no number literal: "-$.a", "-(1 + 2)", "-sum($.list)" */
+const NEGATE_PATT = /^-\s*(.+)$/;
 /**
 * A regular expression pattern to match iterator expressions
 * @property
@@ -477,6 +480,14 @@ function parseExpression(variables: string[], strings: string[], expressionStr: 
             , strings
             , match[1]
             , match[2]
+        );
+    }
+    //a negated operand; like "!" it binds tighter than any operator, and a number literal keeps its own sign
+    else if (!LITERAL_PATT.test(expressionStr.trim()) && !!(match = expressionStr.trim().match(NEGATE_PATT)) && !hasTopLevelOperator(match[1])) {
+        return parseNegate(
+            variables
+            , strings
+            , match[1]
         );
     }
     //otherwise its a value expression
@@ -1103,6 +1114,19 @@ function parseNot(variables: string[], strings: string[], not: string, expressio
     var treeNode: NotNode = {
         type: "not",
         not: not,
+        expression: parseExpression(
+            variables
+            , strings
+            , expressionStr
+        )
+    };
+
+    return treeNode;
+}
+
+function parseNegate(variables: string[], strings: string[], expressionStr: string) {
+    const treeNode: NegateNode = {
+        type: "negate",
         expression: parseExpression(
             variables
             , strings
