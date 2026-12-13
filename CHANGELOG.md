@@ -1,6 +1,7 @@
 # Changelog
 
 ## Unreleased
+- **Unary minus on any operand.** `-$.a`, `-($.a + 1)` and `-sum($.list)` negate their operand (a `negate` node, `NegateNode`); before, only a number literal could take a minus. It binds tighter than `*` and the other binary operators, and `-$.a ** 2` is `(-$.a) ** 2`. Version 1.6.0. Test: `src/Negate.test.ts`.
 - **Licensed under Apache-2.0 instead of MIT.** Apache-2.0 is as permissive as MIT and adds a patent grant. Releases
   before this one remain under MIT.
 - **`||` and `&&` inside call arguments.** Fix: a chain was split at every `||` and `&&` in the text, so `$.f($.a || $.b)` failed to parse and `$.f($.a ?? $.b || $.c)` gave `[Invalid Expression]` instead of `[Invalid Nullish]`. A chain is now split only outside parentheses, brackets, braces, strings and regular expression literals (`findLogicals`), and an argument, array member or object value may hold its own chain. Tests: `Grammar.test.ts`, "should keep a || or && chain inside a call argument whole", "should not split at a || or && inside an array, an object, a string or a regular expression literal", "should refuse ?? mixed with || inside a call argument as [Invalid Nullish]".
